@@ -1,0 +1,19 @@
+{
+  "name": "noteflow",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Local-first notes and task flow workspace",
+  "scripts": {
+    "prestart": "corepack pnpm --filter @noteflow/vault-core build",
+    "start": "corepack pnpm --filter @noteflow/desktop dev:tauri",
+    "start:web": "corepack pnpm --filter @noteflow/vault-core build && corepack pnpm --filter @noteflow/desktop dev",
+    "dev": "corepack pnpm start:web",
+    "build": "corepack pnpm --filter @noteflow/vault-core build && corepack pnpm --filter @noteflow/desktop build",
+    "build:desktop": "corepack pnpm --filter @noteflow/vault-core build && corepack pnpm --filter @noteflow/desktop build:tauri",
+    "test": "corepack pnpm --filter @noteflow/vault-core test && corepack pnpm --filter @noteflow/desktop test"
+  },
+  "packageManager": "pnpm@9.4.0",
+  "engines": {
+    "node": ">=20"
+  }
+}
