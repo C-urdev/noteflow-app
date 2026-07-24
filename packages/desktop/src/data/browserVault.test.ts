@@ -58,4 +58,26 @@ describe('BrowserVaultStore', () => {
     expect(reset.name).toBe('Personal');
     expect(store.load().name).toBe('Personal');
   });
+
+  it('creates an empty local notebook with a default name', () => {
+    const storage = new MemoryStorage();
+    const store = new BrowserVaultStore(storage);
+
+    const notes = store.createEmptyNotes();
+
+    expect(notes.name).toBe('Untitled notes');
+    expect(notes.notes).toHaveLength(0);
+    expect(notes.boards.length).toBeGreaterThan(0);
+    expect(store.load().id).toBe(notes.id);
+  });
+
+  it('uses a trimmed notebook name when creating empty notes', () => {
+    const storage = new MemoryStorage();
+    const store = new BrowserVaultStore(storage);
+
+    const notes = store.createEmptyNotes('  Client research  ');
+
+    expect(notes.name).toBe('Client research');
+    expect(store.load().name).toBe('Client research');
+  });
 });

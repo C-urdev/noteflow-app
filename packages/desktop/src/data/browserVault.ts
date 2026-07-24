@@ -48,4 +48,20 @@ export class BrowserVaultStore {
     this.save(sample);
     return sample;
   }
+
+  createEmptyNotes(name = 'Untitled notes'): VaultSnapshot {
+    const now = new Date().toISOString();
+    const notebookName = name.trim() || 'Untitled notes';
+    const base = createSampleVault();
+    const emptyNotes = {
+      ...base,
+      id: `notes-${Date.now().toString(36)}`,
+      name: notebookName,
+      notes: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.save(emptyNotes);
+    return emptyNotes;
+  }
 }

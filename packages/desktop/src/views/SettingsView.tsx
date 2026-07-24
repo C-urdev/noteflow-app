@@ -30,7 +30,7 @@ export function SettingsView({ vault, onReset }: SettingsViewProps) {
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Settings sections">
           <button data-active type="button">General</button>
-          <button type="button">Vault</button>
+          <button type="button">Notes</button>
           <button type="button">Editor</button>
           <button type="button">MCP</button>
         </nav>
@@ -40,7 +40,7 @@ export function SettingsView({ vault, onReset }: SettingsViewProps) {
             <h2>Workspace</h2>
             <div className="setting-row">
               <span className="setting-row__icon"><HardDrives size={19} /></span>
-              <span className="setting-row__content"><strong>{vault.name}</strong><small>Browser preview vault with {vault.notes.filter((note) => !note.archivedAt).length} notes</small></span>
+              <span className="setting-row__content"><strong>{vault.name}</strong><small>Browser preview notes with {vault.notes.filter((note) => !note.archivedAt).length} notes</small></span>
               <span className="status-label">Local</span>
             </div>
             <div className="setting-row">
@@ -73,7 +73,7 @@ export function SettingsView({ vault, onReset }: SettingsViewProps) {
             </div>
             <div className="setting-row">
               <span className="setting-row__icon"><LockKey size={19} /></span>
-              <span className="setting-row__content"><strong>Vault encryption</strong><small>Optional encrypted vaults arrive with the native adapter</small></span>
+              <span className="setting-row__content"><strong>Notes encryption</strong><small>Optional encrypted notes arrive with the native adapter</small></span>
               <span className="status-label status-label--muted">Unavailable</span>
             </div>
           </section>
@@ -82,7 +82,7 @@ export function SettingsView({ vault, onReset }: SettingsViewProps) {
             <h2>Preview data</h2>
             <div className="setting-row">
               <span className="setting-row__icon"><Trash size={19} /></span>
-              <span className="setting-row__content"><strong>Reset sample vault</strong><small>Remove local edits and restore the original NoteFlow examples</small></span>
+              <span className="setting-row__content"><strong>Reset sample notes</strong><small>Remove local edits and restore the original NoteFlow examples</small></span>
               {!confirmReset ? (
                 <button className="button button--secondary" type="button" onClick={() => setConfirmReset(true)}>Reset</button>
               ) : (

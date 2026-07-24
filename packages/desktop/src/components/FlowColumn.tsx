@@ -1,4 +1,3 @@
-import type { DragEvent } from 'react';
 import { Plus } from '@phosphor-icons/react';
 import type { BoardDefinition } from '@noteflow/vault-core';
 import type { FlowColumnView } from '../logic/flowView.js';
@@ -10,8 +9,11 @@ interface FlowColumnProps {
   selectedNoteId: string | null;
   onOpenNote: (id: string) => void;
   onMoveNote: (id: string, columnId: string) => void;
+  onDragOverColumn: (columnId: string | null) => void;
+  onDragEnd: () => void;
   onTogglePin: (id: string) => void;
   onCreate: (columnId: string) => void;
+  dragActive: boolean;
 }
 
 export function FlowColumn({
@@ -20,17 +22,19 @@ export function FlowColumn({
   selectedNoteId,
   onOpenNote,
   onMoveNote,
+  onDragOverColumn,
+  onDragEnd,
   onTogglePin,
   onCreate,
+  dragActive,
 }: FlowColumnProps) {
-  const drop = (event: DragEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const noteId = event.dataTransfer.getData('text/noteflow-note');
-    if (noteId) onMoveNote(noteId, column.id);
-  };
-
   return (
-    <section className="flow-column" onDragOver={(event) => event.preventDefault()} onDrop={drop} aria-label={`${column.name} column`}>
+    <section
+      className="flow-column"
+      data-flow-column-id={column.id}
+      data-drag-active={dragActive}
+      aria-label={`${column.name} column`}
+    >
       <header className="flow-column__header">
         <div className="flow-column__title">
           <span className="status-mark" style={{ backgroundColor: column.color }} />
@@ -51,6 +55,8 @@ export function FlowColumn({
             selected={selectedNoteId === note.id}
             onOpen={onOpenNote}
             onMove={onMoveNote}
+            onDragOverColumn={onDragOverColumn}
+            onDragEnd={onDragEnd}
             onTogglePin={onTogglePin}
           />
         ))}

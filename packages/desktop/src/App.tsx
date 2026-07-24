@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { AppRail } from './components/AppRail.js';
-import { Explorer } from './components/Explorer.js';
 import { Inspector } from './components/Inspector.js';
 import { NewNoteDialog } from './components/NewNoteDialog.js';
+import { StartupLauncher } from './components/StartupLauncher.js';
 import { TopBar } from './components/TopBar.js';
 import { useVault } from './hooks/useVault.js';
 import { FlowView } from './views/FlowView.js';
@@ -14,16 +14,16 @@ import { TodayView } from './views/TodayView.js';
 export function App() {
   const app = useVault();
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [startupOpen, setStartupOpen] = useState(() => window.sessionStorage.getItem('noteflow:startup-opened') !== 'true');
 
   useEffect(() => {
     const compactLayout = window.matchMedia('(max-width: 900px)');
-    const syncPanels = (event: MediaQueryListEvent) => {
-      app.setExplorerOpen(!event.matches);
+    const syncInspector = (event: MediaQueryListEvent) => {
       app.setInspectorOpen(!event.matches);
     };
-    compactLayout.addEventListener('change', syncPanels);
-    return () => compactLayout.removeEventListener('change', syncPanels);
-  }, [app.setExplorerOpen, app.setInspectorOpen]);
+    compactLayout.addEventListener('change', syncInspector);
+    return () => compactLayout.removeEventListener('change', syncInspector);
+  }, [app.setInspectorOpen]);
 
   useEffect(() => {
     const keydown = (event: KeyboardEvent) => {
@@ -39,22 +39,65 @@ export function App() {
     return () => window.removeEventListener('keydown', keydown);
   }, [app]);
 
+  useEffect(() => {
+    const mouseNavigate = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (event.button === 3 && app.canGoBack) {
+        app.goBack();
+      }
+      if (event.button === 4 && app.canGoForward) {
+        app.goForward();
+      }
+    };
+    const preventNativeAuxNavigation = (event: MouseEvent) => {
+      if (event.button !== 3 && event.button !== 4) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+
+    window.addEventListener('mouseup', mouseNavigate, { capture: true });
+    window.addEventListener('auxclick', preventNativeAuxNavigation, { capture: true });
+    return () => {
+      window.removeEventListener('mouseup', mouseNavigate, { capture: true });
+      window.removeEventListener('auxclick', preventNativeAuxNavigation, { capture: true });
+    };
+  }, [app]);
+
   const createLooseNote = () => setQuickCreateOpen(true);
-  const closeExplorerForCompactLayout = () => {
-    if (window.matchMedia('(max-width: 900px)').matches) {
-      app.setExplorerOpen(false);
-    }
+  const openStartupNotes = () => {
+    window.sessionStorage.setItem('noteflow:startup-opened', 'true');
+    setStartupOpen(false);
+  };
+  const createStartupNotes = (name: string) => {
+    app.createEmptyNotes(name);
+    openStartupNotes();
   };
   const contextLabel = app.view === 'flow'
     ? app.activeBoard?.name ?? ''
     : app.view === 'notes'
       ? app.selectedNote?.title ?? ''
       : app.vault.name;
+  const notesDisplayName = app.vault.name.toLocaleLowerCase().endsWith('notes')
+    ? app.vault.name
+    : `${app.vault.name} notes`;
+
+  if (startupOpen) {
+    return (
+      <StartupLauncher
+        notesName={notesDisplayName}
+        noteCount={app.vault.notes.filter((note) => !note.archivedAt).length}
+        onCreateNotes={createStartupNotes}
+        onOpenNotes={openStartupNotes}
+      />
+    );
+  }
 
   return (
     <div
       className="app-shell"
-      data-explorer={app.explorerOpen}
       data-inspector={app.inspectorOpen}
       data-settings={app.view === 'settings'}
     >
@@ -62,40 +105,18 @@ export function App() {
         view={app.view}
         onViewChange={(view) => {
           app.setView(view);
-          closeExplorerForCompactLayout();
         }}
-        vaultName={app.vault.name}
-      />
-      <Explorer
-        vault={app.vault}
-        view={app.view}
-        selectedNoteId={app.selectedNoteId}
-        onSelectNote={(id) => {
-          app.openNote(id);
-          closeExplorerForCompactLayout();
-        }}
+        notesName={notesDisplayName}
         onCreateNote={createLooseNote}
-        open={app.explorerOpen}
       />
-      {app.explorerOpen && (
-        <button
-          className="explorer-backdrop"
-          type="button"
-          onClick={() => app.setExplorerOpen(false)}
-          aria-label="Close explorer"
-        />
-      )}
 
-      <div className="workspace" data-explorer={app.explorerOpen} data-inspector={app.inspectorOpen}>
+      <div className="workspace" data-inspector={app.inspectorOpen}>
         <TopBar
           view={app.view}
           contextLabel={contextLabel}
-          explorerOpen={app.explorerOpen}
           inspectorOpen={app.inspectorOpen}
-          onToggleExplorer={() => app.setExplorerOpen((open) => !open)}
           onToggleInspector={() => app.setInspectorOpen((open) => !open)}
           onSearch={() => app.setView('search')}
-          onCreate={createLooseNote}
         />
 
         <main className="main-content">

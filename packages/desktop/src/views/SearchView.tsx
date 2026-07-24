@@ -19,17 +19,18 @@ function snippet(body: string, query: string): string {
 
 export function SearchView({ vault, query, onQueryChange, onOpenNote }: SearchViewProps) {
   const results = query.trim() ? searchVault(vault, query) : [];
+  const notesName = vault.name.toLocaleLowerCase().endsWith('notes') ? vault.name : `${vault.name} notes`;
 
   return (
     <div className="view search-view">
       <div className="search-hero">
         <div>
-          <h1>Search your vault</h1>
+          <h1>Search your notes</h1>
           <p>Find text, tags, tasks, paths, and attachment names.</p>
         </div>
         <label className="search-field search-field--large">
           <MagnifyingGlass size={21} />
-          <input autoFocus value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder="Search Personal" aria-label="Search vault" />
+          <input autoFocus value={query} onChange={(event) => onQueryChange(event.target.value)} placeholder={`Search ${notesName}`} aria-label="Search notes" />
           {query && <kbd>Esc</kbd>}
         </label>
       </div>

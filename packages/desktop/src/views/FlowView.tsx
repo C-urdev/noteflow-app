@@ -27,14 +27,16 @@ export function FlowView({
   const [query, setQuery] = useState('');
   const [mobileColumnId, setMobileColumnId] = useState(board.columns.find((column) => !column.archived)?.id ?? 'inbox');
   const [createColumnId, setCreateColumnId] = useState<string | null | undefined>(undefined);
+  const [dragOverColumnId, setDragOverColumnId] = useState<string | null>(null);
   const columns = useMemo(() => getFlowColumns(vault, board.id, query), [vault, board.id, query]);
   const visibleMobileColumn = columns.find((column) => column.id === mobileColumnId) ?? columns[0];
+  const notesName = vault.name.toLocaleLowerCase().endsWith('notes') ? vault.name : `${vault.name} notes`;
 
   return (
     <div className="view flow-view">
       <div className="view-header flow-header">
         <div>
-          <div className="view-header__eyeline">{vault.name} vault</div>
+          <div className="view-header__eyeline">{notesName}</div>
           <div className="flow-title-row">
             <h1>{board.name}</h1>
             <button className="title-menu" type="button" aria-label="Choose board"><CaretDown size={16} /></button>
@@ -70,8 +72,11 @@ export function FlowView({
             selectedNoteId={selectedNoteId}
             onOpenNote={onOpenNote}
             onMoveNote={(id, columnId) => onMoveNote(id, columnId)}
+            onDragOverColumn={setDragOverColumnId}
+            onDragEnd={() => setDragOverColumnId(null)}
             onTogglePin={onTogglePin}
             onCreate={setCreateColumnId}
+            dragActive={dragOverColumnId === column.id}
           />
         ))}
       </div>
@@ -84,8 +89,11 @@ export function FlowView({
             selectedNoteId={selectedNoteId}
             onOpenNote={onOpenNote}
             onMoveNote={onMoveNote}
+            onDragOverColumn={setDragOverColumnId}
+            onDragEnd={() => setDragOverColumnId(null)}
             onTogglePin={onTogglePin}
             onCreate={setCreateColumnId}
+            dragActive={dragOverColumnId === visibleMobileColumn.id}
           />
         )}
       </div>

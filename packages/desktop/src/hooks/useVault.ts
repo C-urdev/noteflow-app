@@ -10,6 +10,13 @@ import {
   type VaultSnapshot,
 } from '@noteflow/vault-core';
 import { BrowserVaultStore } from '../data/browserVault.js';
+import {
+  createNavigationHistory,
+  navigateBack,
+  navigateForward,
+  pushNavigationEntry,
+  type NavigationEntry,
+} from '../logic/navigationHistory.js';
 
 export type AppView = 'flow' | 'notes' | 'today' | 'search' | 'settings';
 
@@ -19,13 +26,17 @@ function noteId(): string {
 
 export function useVault() {
   const store = useMemo(() => new BrowserVaultStore(window.localStorage), []);
-  const [vault, setVault] = useState<VaultSnapshot>(() => store.load());
+  const initialVault = useMemo(() => store.load(), [store]);
+  const initialSelectedNoteId = useMemo(() => (
+    initialVault.notes.find((note) => note.flow?.pinned)?.id ?? null
+  ), [initialVault.notes]);
+  const [vault, setVault] = useState<VaultSnapshot>(() => initialVault);
   const [view, setView] = useState<AppView>('flow');
-  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(() => (
-    store.load().notes.find((note) => note.flow?.pinned)?.id ?? null
+  const [selectedNoteId, setSelectedNoteId] = useState<string | null>(() => initialSelectedNoteId);
+  const [navigationHistory, setNavigationHistory] = useState(() => (
+    createNavigationHistory({ view: 'flow', selectedNoteId: initialSelectedNoteId })
   ));
   const [searchQuery, setSearchQuery] = useState('');
-  const [explorerOpen, setExplorerOpen] = useState(() => !window.matchMedia('(max-width: 900px)').matches);
   const [inspectorOpen, setInspectorOpen] = useState(() => !window.matchMedia('(max-width: 900px)').matches);
   const [lastSavedAt, setLastSavedAt] = useState(() => new Date());
 
@@ -38,12 +49,27 @@ export function useVault() {
     setLastSavedAt(new Date());
   }, [store]);
 
+  const commitNavigation = useCallback((entry: NavigationEntry) => {
+    setView(entry.view);
+    setSelectedNoteId(entry.selectedNoteId);
+  }, []);
+
+  const navigateTo = useCallback((entry: NavigationEntry) => {
+    commitNavigation(entry);
+    setNavigationHistory((history) => pushNavigationEntry(history, entry));
+  }, [commitNavigation]);
+
+  const replaceNavigation = useCallback((entry: NavigationEntry) => {
+    commitNavigation(entry);
+    setNavigationHistory(createNavigationHistory(entry));
+  }, [commitNavigation]);
+
   const createNote = useCallback((input: CreateNoteInput): string => {
     const id = noteId();
     commit((current) => createVaultNote(current, input, { id }));
-    setSelectedNoteId(id);
+    navigateTo({ view: 'notes', selectedNoteId: id });
     return id;
-  }, [commit]);
+  }, [commit, navigateTo]);
 
   const updateNote = useCallback((id: string, patch: NoteUpdate) => {
     commit((current) => updateVaultNote(current, id, patch));
@@ -71,17 +97,44 @@ export function useVault() {
 
   const resetVault = useCallback(() => {
     const reset = store.reset();
+    const selectedResetNoteId = reset.notes.find((note) => note.flow?.pinned)?.id ?? null;
     setVault(reset);
-    setSelectedNoteId(reset.notes.find((note) => note.flow?.pinned)?.id ?? null);
     setSearchQuery('');
-    setView('flow');
+    replaceNavigation({ view: 'flow', selectedNoteId: selectedResetNoteId });
     setLastSavedAt(new Date());
-  }, [store]);
+  }, [replaceNavigation, store]);
+
+  const createEmptyNotes = useCallback((name?: string) => {
+    const emptyNotes = store.createEmptyNotes(name);
+    setVault(emptyNotes);
+    setSearchQuery('');
+    replaceNavigation({ view: 'flow', selectedNoteId: null });
+    setLastSavedAt(new Date());
+  }, [replaceNavigation, store]);
 
   const openNote = useCallback((id: string, targetView: AppView = 'notes') => {
-    setSelectedNoteId(id);
-    setView(targetView);
-  }, []);
+    navigateTo({ view: targetView, selectedNoteId: id });
+  }, [navigateTo]);
+
+  const navigateView = useCallback((targetView: AppView) => {
+    navigateTo({ view: targetView, selectedNoteId });
+  }, [navigateTo, selectedNoteId]);
+
+  const goBack = useCallback(() => {
+    setNavigationHistory((history) => {
+      const result = navigateBack(history);
+      commitNavigation(result.entry);
+      return result.history;
+    });
+  }, [commitNavigation]);
+
+  const goForward = useCallback(() => {
+    setNavigationHistory((history) => {
+      const result = navigateForward(history);
+      commitNavigation(result.entry);
+      return result.history;
+    });
+  }, [commitNavigation]);
 
   const selectedNote = vault.notes.find((note) => note.id === selectedNoteId && !note.archivedAt) ?? null;
   const activeBoard = vault.boards.find((board) => board.id === vault.activeBoardId) ?? vault.boards[0] ?? null;
@@ -89,15 +142,13 @@ export function useVault() {
   return {
     vault,
     view,
-    setView,
+    setView: navigateView,
     selectedNote,
     selectedNoteId,
     setSelectedNoteId,
     activeBoard,
     searchQuery,
     setSearchQuery,
-    explorerOpen,
-    setExplorerOpen,
     inspectorOpen,
     setInspectorOpen,
     lastSavedAt,
@@ -107,6 +158,11 @@ export function useVault() {
     togglePin,
     removeNote,
     resetVault,
+    createEmptyNotes,
     openNote,
+    goBack,
+    goForward,
+    canGoBack: navigationHistory.canGoBack,
+    canGoForward: navigationHistory.canGoForward,
   };
 }

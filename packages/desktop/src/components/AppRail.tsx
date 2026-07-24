@@ -4,13 +4,15 @@ import {
   Kanban,
   MagnifyingGlass,
   NotePencil,
+  Plus,
 } from '@phosphor-icons/react';
 import type { AppView } from '../hooks/useVault.js';
 
 interface AppRailProps {
   view: AppView;
   onViewChange: (view: AppView) => void;
-  vaultName: string;
+  notesName: string;
+  onCreateNote: () => void;
 }
 
 const navigation = [
@@ -20,12 +22,16 @@ const navigation = [
   { id: 'search' as const, label: 'Search', icon: MagnifyingGlass },
 ];
 
-export function AppRail({ view, onViewChange, vaultName }: AppRailProps) {
+export function AppRail({ view, onViewChange, notesName, onCreateNote }: AppRailProps) {
   return (
     <>
       <aside className="app-rail" aria-label="Primary navigation">
-        <button className="brand-button" type="button" aria-label={`${vaultName} vault`} title={vaultName}>
+        <button className="brand-button" type="button" aria-label={notesName} title={notesName}>
           <span>N</span>
+        </button>
+
+        <button className="rail-create-button" type="button" onClick={onCreateNote} aria-label="New note" title="New note">
+          <Plus size={21} weight="bold" />
         </button>
 
         <nav className="app-rail__nav">
@@ -62,6 +68,10 @@ export function AppRail({ view, onViewChange, vaultName }: AppRailProps) {
       </aside>
 
       <nav className="mobile-nav" aria-label="Primary navigation">
+        <button type="button" onClick={onCreateNote}>
+          <Plus size={21} weight="bold" />
+          <span>New</span>
+        </button>
         {navigation.map((item) => {
           const Icon = item.icon;
           return (
