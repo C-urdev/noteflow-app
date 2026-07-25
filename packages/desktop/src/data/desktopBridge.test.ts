@@ -43,4 +43,33 @@ describe('desktop bridge', () => {
       },
     });
   });
+
+  it('starts and stops mcp through the native bridge', async () => {
+    const status = {
+      running: true,
+      port: 47832,
+      tokenEnvVar: 'NOTEFLOW_MCP_TOKEN' as const,
+      configSnippet: '[mcp_servers.noteflow]\nurl = "http://127.0.0.1:47832/mcp"\nbearer_token_env_var = "NOTEFLOW_MCP_TOKEN"',
+    };
+    const calls: Array<{ command: string; args: unknown }> = [];
+    const bridge = createDesktopBridge(async (command, args) => {
+      calls.push({ command, args });
+      if (command === 'start_mcp') return { status, token: 'local-token' };
+      if (command === 'stop_mcp') return { ...status, running: false, port: null, configSnippet: null };
+      throw new Error('unexpected command');
+    });
+
+    await expect(bridge.startMcp('C:/Notes')).resolves.toEqual({
+      kind: 'success',
+      value: { status, token: 'local-token' },
+    });
+    await expect(bridge.stopMcp()).resolves.toEqual({
+      kind: 'success',
+      value: { ...status, running: false, port: null, configSnippet: null },
+    });
+    expect(calls).toEqual([
+      { command: 'start_mcp', args: { folderPath: 'C:/Notes' } },
+      { command: 'stop_mcp', args: undefined },
+    ]);
+  });
 });

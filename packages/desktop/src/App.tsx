@@ -159,6 +159,10 @@ export function App() {
               preferences={settings.preferences}
               onSavePreferences={settings.savePreferences}
               onChooseVaultFolder={settings.chooseVaultFolder}
+              mcpStatus={settings.mcpStatus}
+              mcpTokenCommand={settings.mcpTokenCommand}
+              onStartMcp={settings.startMcp}
+              onStopMcp={settings.stopMcp}
               operationMessage={settings.operationMessage}
               native={settings.native}
             />

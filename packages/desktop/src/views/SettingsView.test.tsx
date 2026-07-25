@@ -43,4 +43,28 @@ describe('SettingsView', () => {
     expect(screen.getByText('Ready to configure').className).toContain('status-label--info');
     expect(screen.getByText('Set up next').className).toContain('status-label--warning');
   });
+
+  it('shows codex mcp connection controls', () => {
+    render(
+      <SettingsView
+        vault={createSampleVault()}
+        onReset={vi.fn()}
+        preferences={{ theme: 'system', textScale: 'comfortable', vaultPath: 'C:\\Notes' }}
+        onSavePreferences={vi.fn()}
+        native
+        mcpStatus={{
+          running: true,
+          port: 47832,
+          tokenEnvVar: 'NOTEFLOW_MCP_TOKEN',
+          configSnippet: '[mcp_servers.noteflow]\nurl = "http://127.0.0.1:47832/mcp"\nbearer_token_env_var = "NOTEFLOW_MCP_TOKEN"',
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'MCP' }));
+
+    expect(screen.getByText('Connected to Codex config')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Stop MCP' })).toBeTruthy();
+    expect(screen.getByText(/mcp_servers.noteflow/)).toBeTruthy();
+  });
 });

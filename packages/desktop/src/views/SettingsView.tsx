@@ -9,7 +9,7 @@ import {
   Trash,
 } from '@phosphor-icons/react';
 import type { VaultSnapshot } from '@noteflow/vault-core';
-import type { PreferenceTheme, SettingsPreferences, SettingsSection } from '../contracts/settings.js';
+import type { McpStatus, PreferenceTheme, SettingsPreferences, SettingsSection } from '../contracts/settings.js';
 
 interface SettingsViewProps {
   vault: VaultSnapshot;
@@ -17,6 +17,10 @@ interface SettingsViewProps {
   preferences: SettingsPreferences;
   onSavePreferences: (next: SettingsPreferences) => void;
   onChooseVaultFolder?: () => Promise<void>;
+  mcpStatus?: McpStatus;
+  mcpTokenCommand?: string | null;
+  onStartMcp?: () => Promise<void>;
+  onStopMcp?: () => Promise<void>;
   operationMessage?: string | null;
   native?: boolean;
 }
@@ -34,6 +38,10 @@ export function SettingsView({
   preferences,
   onSavePreferences,
   onChooseVaultFolder,
+  mcpStatus,
+  mcpTokenCommand,
+  onStartMcp,
+  onStopMcp,
   operationMessage,
   native = false,
 }: SettingsViewProps) {
@@ -41,6 +49,17 @@ export function SettingsView({
   const [confirmReset, setConfirmReset] = useState(false);
   const noteCount = vault.notes.filter((note) => !note.archivedAt).length;
   const saveTheme = (theme: PreferenceTheme) => onSavePreferences({ ...preferences, theme });
+  const mcpRunning = mcpStatus?.running ?? false;
+  const mcpStateLabel = !native
+    ? 'Desktop only'
+    : mcpRunning
+      ? 'Running'
+      : 'Ready to configure';
+  const mcpStateClass = !native
+    ? 'status-label--muted'
+    : mcpRunning
+      ? 'status-label--success'
+      : 'status-label--info';
 
   return (
     <div className="view settings-view">
@@ -128,8 +147,36 @@ export function SettingsView({
             <div className="setting-row">
               <span className="setting-row__icon"><Plugs size={19} /></span>
               <span className="setting-row__content"><strong>Local automation bridge</strong><small>Starts only for an unlocked vault and listens on localhost.</small></span>
-              <span className={`status-label ${native ? 'status-label--info' : 'status-label--muted'}`}>{native ? 'Ready to configure' : 'Desktop only'}</span>
+              <span className="setting-row__actions">
+                <span className={`status-label ${mcpStateClass}`}>{mcpStateLabel}</span>
+                {mcpRunning ? (
+                  <button className="button button--secondary" type="button" onClick={() => void onStopMcp?.()}>Stop MCP</button>
+                ) : (
+                  <button className="button button--primary" type="button" disabled={!native || !preferences.vaultPath} onClick={() => void onStartMcp?.()}>Start MCP</button>
+                )}
+              </span>
             </div>
+            {!preferences.vaultPath && (
+              <div className="settings-callout settings-callout--warning">
+                <strong>Preview storage cannot be used from Codex yet.</strong>
+                <span>Choose a production vault folder first so MCP reads and writes the same local vault file as NoteFlow.</span>
+                <button className="button button--secondary" type="button" onClick={() => void onChooseVaultFolder?.()} disabled={!native}>Choose folder</button>
+              </div>
+            )}
+            {mcpRunning && mcpStatus?.configSnippet && (
+              <div className="settings-code-card">
+                <div>
+                  <strong>Connected to Codex config</strong>
+                  <small>Paste this into your Codex MCP config, then set the token env var before reconnecting Codex.</small>
+                </div>
+                <pre><code>{mcpStatus.configSnippet}</code></pre>
+                <span className="settings-code-card__meta">Token env var: {mcpStatus.tokenEnvVar}</span>
+                {mcpTokenCommand && <pre><code>{mcpTokenCommand}</code></pre>}
+              </div>
+            )}
+            {!mcpRunning && native && preferences.vaultPath && (
+              <p className="settings-helper">Start MCP when you want Codex to list, search, read, create, or update notes in this local vault.</p>
+            )}
             <div className="setting-row">
               <span className="setting-row__icon"><LockKey size={19} /></span>
               <span className="setting-row__content"><strong>Notes encryption</strong><small>Passphrase encryption is available after a desktop folder is connected.</small></span>

@@ -16,6 +16,11 @@ export interface McpStatus {
   configSnippet: string | null;
 }
 
+export interface McpStartResult {
+  status: McpStatus;
+  token: string;
+}
+
 export interface ProductionSettings {
   storageMode: StorageMode;
   vaultPath: string | null;
