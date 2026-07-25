@@ -1,3 +1,5 @@
+pub mod vault_store;
+
 fn vault_folder_label(path: &str) -> String {
     path.to_owned()
 }
@@ -9,10 +11,24 @@ fn choose_vault_folder() -> Result<Option<String>, String> {
         .map(|path| vault_folder_label(&path.to_string_lossy())))
 }
 
+#[tauri::command]
+fn save_vault_snapshot(folder_path: String, contents: String) -> Result<(), String> {
+    vault_store::write_vault_file(&folder_path, &contents)
+}
+
+#[tauri::command]
+fn load_vault_snapshot(folder_path: String) -> Result<Option<String>, String> {
+    vault_store::read_vault_file(&folder_path)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![choose_vault_folder])
+        .invoke_handler(tauri::generate_handler![
+            choose_vault_folder,
+            save_vault_snapshot,
+            load_vault_snapshot,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
