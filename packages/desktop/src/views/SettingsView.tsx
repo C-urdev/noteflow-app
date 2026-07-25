@@ -75,12 +75,12 @@ export function SettingsView({
               <div className="setting-row">
                 <span className="setting-row__icon"><HardDrives size={19} /></span>
                 <span className="setting-row__content"><strong>{vault.name}</strong><small>{noteCount} active notes in this workspace</small></span>
-                <span className="status-label">Local</span>
+                <span className="status-label status-label--success">Local</span>
               </div>
               <div className="setting-row">
                 <span className="setting-row__icon"><Database size={19} /></span>
                 <span className="setting-row__content"><strong>Storage</strong><small>{preferences.vaultPath ?? 'Browser preview storage'}</small></span>
-                <span className={`status-label ${preferences.vaultPath ? '' : 'status-label--muted'}`}>{preferences.vaultPath ? 'Folder' : 'Preview'}</span>
+                <span className={`status-label ${preferences.vaultPath ? 'status-label--success' : 'status-label--warning'}`}>{preferences.vaultPath ? 'Folder' : 'Preview'}</span>
               </div>
             </section>
 
@@ -128,12 +128,12 @@ export function SettingsView({
             <div className="setting-row">
               <span className="setting-row__icon"><Plugs size={19} /></span>
               <span className="setting-row__content"><strong>Local automation bridge</strong><small>Starts only for an unlocked vault and listens on localhost.</small></span>
-              <span className={`status-label ${native ? 'status-label--muted' : 'status-label--muted'}`}>{native ? 'Ready to configure' : 'Desktop only'}</span>
+              <span className={`status-label ${native ? 'status-label--info' : 'status-label--muted'}`}>{native ? 'Ready to configure' : 'Desktop only'}</span>
             </div>
             <div className="setting-row">
               <span className="setting-row__icon"><LockKey size={19} /></span>
               <span className="setting-row__content"><strong>Notes encryption</strong><small>Passphrase encryption is available after a desktop folder is connected.</small></span>
-              <span className="status-label status-label--muted">Set up next</span>
+              <span className="status-label status-label--warning">Set up next</span>
             </div>
           </section>}
         </div>

@@ -13,7 +13,7 @@ export interface SyncConflict {
 }
 
 function markdownPath(path: string): string {
-  const trimmed = path.replaceAll('\\', '/').replace(/^\/+/, '');
+  const trimmed = path.replace(/\\/g, '/').replace(/^\/+/, '');
   return trimmed.endsWith('.md') ? trimmed : `${trimmed}.md`;
 }
 
