@@ -55,6 +55,7 @@ fn get_mcp_status(mcp_state: tauri::State<'_, Mutex<McpServerState>>) -> Result<
 
 #[tauri::command]
 fn start_mcp(
+    folder_path: Option<String>,
     state: tauri::State<'_, Mutex<DesktopState>>,
     mcp_state: tauri::State<'_, Mutex<McpServerState>>,
 ) -> Result<McpStartResult, String> {
@@ -67,7 +68,7 @@ fn start_mcp(
     let result = mcp_state
         .lock()
         .map_err(|_| "Unable to lock NoteFlow MCP state.".to_string())?
-        .start(47832)?;
+        .start(47832, folder_path)?;
     desktop_state.mcp_running = true;
     Ok(result)
 }
