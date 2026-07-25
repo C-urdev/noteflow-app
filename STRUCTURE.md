@@ -12,7 +12,7 @@ The platform-neutral source of truth for vaults, boards, notes, Flow placement, 
 
 ### `packages/desktop`
 
-The current runnable client and Tauri desktop shell. React components consume vault-core operations through `useVault()`. `BrowserVaultStore` is the only persistence boundary and stores the preview vault under `noteflow:desktop-preview:v1` in local storage.
+The current runnable client and Tauri desktop shell. React components consume vault-core operations through `useVault()`. Browser preview mode still uses `BrowserVaultStore` under `noteflow:desktop-preview:v1`, while packaged desktop mode can use a user-selected native vault folder containing `noteflow.vault.json`.
 
 Main areas:
 
@@ -23,6 +23,8 @@ Main areas:
 - `src/hooks` - application state and mutation orchestration
 - `src-tauri` - native Tauri app wrapper, desktop window config, permissions, icons, and Rust entrypoint
 
+Native desktop services now own production vault file reads/writes, encrypted vault envelopes, lock-state transitions, and the opt-in Codex MCP service. The MCP service is started only from Settings, binds to `127.0.0.1`, requires a generated bearer token via `NOTEFLOW_MCP_TOKEN`, and exposes only list/search/read/create/update note tools.
+
 ## Approved Later Slices
 
-The browser adapter deliberately leaves room for a native persistence adapter. Later work will add portable Markdown vault storage, optional at-rest encryption, provider-neutral sync, migrated NoteFlow MCP tools, and packaged iOS/Android clients. Those capabilities are not represented as complete in the current preview.
+Later work will add portable Markdown-per-note storage, cloud/online sync, provider-neutral conflict resolution, richer encryption unlock flows, and packaged iOS/Android clients. Hosted online sync is intentionally separate from the local desktop Codex MCP service.
