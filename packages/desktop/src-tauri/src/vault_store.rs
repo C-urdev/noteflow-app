@@ -11,7 +11,8 @@ fn resolve_folder(folder_path: &str) -> Result<PathBuf, String> {
 
 pub fn write_vault_file(folder_path: &str, contents: &str) -> Result<(), String> {
     let folder = resolve_folder(folder_path)?;
-    fs::create_dir_all(&folder).map_err(|error| format!("Unable to create vault folder: {error}"))?;
+    fs::create_dir_all(&folder)
+        .map_err(|error| format!("Unable to create vault folder: {error}"))?;
 
     let target = folder.join(VAULT_FILE);
     let temp = folder.join(format!("{VAULT_FILE}.tmp"));

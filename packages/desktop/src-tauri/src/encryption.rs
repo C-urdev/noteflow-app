@@ -64,6 +64,9 @@ pub fn decrypt_bytes(envelope: &EncryptedEnvelope, passphrase: &str) -> Result<V
         .map_err(|_| "Unable to create vault cipher.".to_string())?;
 
     cipher
-        .decrypt(Nonce::from_slice(&envelope.nonce), envelope.ciphertext.as_ref())
+        .decrypt(
+            Nonce::from_slice(&envelope.nonce),
+            envelope.ciphertext.as_ref(),
+        )
         .map_err(|_| "Unable to decrypt vault.".to_string())
 }
