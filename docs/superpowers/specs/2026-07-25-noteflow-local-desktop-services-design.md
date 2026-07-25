@@ -1,7 +1,7 @@
 # NoteFlow Local Desktop Services Design
 
-**Status:** Approved  
-**Owner:** NoteFlow desktop  
+**Status:** Approved
+**Owner:** NoteFlow desktop
 **Last updated:** July 25, 2026
 
 ## Scope
