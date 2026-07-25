@@ -21,4 +21,26 @@ describe('desktop bridge', () => {
     await expect(bridge.chooseVaultFolder()).resolves.toEqual({ kind: 'success', value: 'C:/Notes' });
     expect(calls).toEqual([{ command: 'choose_vault_folder', args: undefined }]);
   });
+
+  it('normalizes mcp status returned by the native bridge', async () => {
+    const bridge = createDesktopBridge(async (command) => {
+      if (command !== 'get_mcp_status') throw new Error('unexpected command');
+      return {
+        running: true,
+        port: 47832,
+        tokenEnvVar: 'NOTEFLOW_MCP_TOKEN',
+        configSnippet: '[mcp_servers.noteflow]\nurl = "http://127.0.0.1:47832/mcp"\nbearer_token_env_var = "NOTEFLOW_MCP_TOKEN"',
+      };
+    });
+
+    await expect(bridge.getMcpStatus()).resolves.toEqual({
+      kind: 'success',
+      value: {
+        running: true,
+        port: 47832,
+        tokenEnvVar: 'NOTEFLOW_MCP_TOKEN',
+        configSnippet: '[mcp_servers.noteflow]\nurl = "http://127.0.0.1:47832/mcp"\nbearer_token_env_var = "NOTEFLOW_MCP_TOKEN"',
+      },
+    });
+  });
 });

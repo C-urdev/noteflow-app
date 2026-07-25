@@ -1,13 +1,26 @@
-import type { OperationResult } from '../contracts/settings.js';
+import type { McpStatus, OperationResult } from '../contracts/settings.js';
 
 export type DesktopInvoke = (command: string, args?: Record<string, unknown>) => Promise<unknown>;
 
 export interface DesktopBridge {
   readonly native: boolean;
   chooseVaultFolder(): Promise<OperationResult<string | null>>;
+  getMcpStatus(): Promise<OperationResult<McpStatus>>;
 }
 
 const FOLDER_UNAVAILABLE = 'Folder sync is available in the NoteFlow desktop app.';
+const MCP_UNAVAILABLE = 'MCP is available in the NoteFlow desktop app after native services are enabled.';
+
+function isMcpStatus(value: unknown): value is McpStatus {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<McpStatus>;
+  return (
+    typeof candidate.running === 'boolean'
+    && (candidate.port === null || typeof candidate.port === 'number')
+    && candidate.tokenEnvVar === 'NOTEFLOW_MCP_TOKEN'
+    && (candidate.configSnippet === null || typeof candidate.configSnippet === 'string')
+  );
+}
 
 export function createDesktopBridge(invoke: DesktopInvoke | undefined): DesktopBridge {
   return {
@@ -20,6 +33,16 @@ export function createDesktopBridge(invoke: DesktopInvoke | undefined): DesktopB
         return { kind: 'error', message: 'NoteFlow received an invalid folder selection.' };
       } catch (error) {
         return { kind: 'error', message: error instanceof Error ? error.message : 'Unable to choose a vault folder.' };
+      }
+    },
+    async getMcpStatus(): Promise<OperationResult<McpStatus>> {
+      if (!invoke) return { kind: 'unavailable', message: MCP_UNAVAILABLE };
+      try {
+        const value = await invoke('get_mcp_status');
+        if (isMcpStatus(value)) return { kind: 'success', value };
+        return { kind: 'error', message: 'NoteFlow received an invalid MCP status.' };
+      } catch (error) {
+        return { kind: 'error', message: error instanceof Error ? error.message : 'Unable to read MCP status.' };
       }
     },
   };
