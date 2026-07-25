@@ -2,14 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { SettingsPreferences } from '../contracts/settings.js';
 import { BrowserSettingsStore, DEFAULT_SETTINGS } from '../data/browserSettings.js';
 import { createDesktopBridge } from '../data/desktopBridge.js';
-
-function getTauriInvoke() {
-  if (!('__TAURI_INTERNALS__' in window)) return undefined;
-  return async (command: string, args?: Record<string, unknown>) => {
-    const { invoke } = await import('@tauri-apps/api/core');
-    return invoke(command, args);
-  };
-}
+import { getTauriInvoke } from '../data/tauriInvoke.js';
 
 export function useSettings() {
   const store = useMemo(() => new BrowserSettingsStore(window.localStorage), []);

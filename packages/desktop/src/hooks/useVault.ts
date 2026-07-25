@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  createSampleVault,
   createNote as createVaultNote,
   moveNote as moveVaultNote,
   pinNote as pinVaultNote,
@@ -20,11 +21,21 @@ import {
 
 export type AppView = 'flow' | 'notes' | 'today' | 'search' | 'settings';
 
+export interface VaultPersistence {
+  load(folderPath: string): Promise<VaultSnapshot | null>;
+  save(folderPath: string, snapshot: VaultSnapshot): Promise<void>;
+}
+
+export interface UseVaultOptions {
+  vaultPath?: string | null;
+  nativeStore?: VaultPersistence;
+}
+
 function noteId(): string {
   return `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function useVault() {
+export function useVault(options: UseVaultOptions = {}) {
   const store = useMemo(() => new BrowserVaultStore(window.localStorage), []);
   const initialVault = useMemo(() => store.load(), [store]);
   const initialSelectedNoteId = useMemo(() => (
@@ -40,14 +51,22 @@ export function useVault() {
   const [inspectorOpen, setInspectorOpen] = useState(() => !window.matchMedia('(max-width: 900px)').matches);
   const [lastSavedAt, setLastSavedAt] = useState(() => new Date());
 
+  const saveSnapshot = useCallback((snapshot: VaultSnapshot) => {
+    if (options.nativeStore && options.vaultPath) {
+      void options.nativeStore.save(options.vaultPath, snapshot);
+      return;
+    }
+    store.save(snapshot);
+  }, [options.nativeStore, options.vaultPath, store]);
+
   const commit = useCallback((mutation: (current: VaultSnapshot) => VaultSnapshot) => {
     setVault((current) => {
       const next = mutation(current);
-      store.save(next);
+      saveSnapshot(next);
       return next;
     });
     setLastSavedAt(new Date());
-  }, [store]);
+  }, [saveSnapshot]);
 
   const commitNavigation = useCallback((entry: NavigationEntry) => {
     setView(entry.view);
@@ -63,6 +82,24 @@ export function useVault() {
     commitNavigation(entry);
     setNavigationHistory(createNavigationHistory(entry));
   }, [commitNavigation]);
+
+  useEffect(() => {
+    if (!options.nativeStore || !options.vaultPath) return undefined;
+    let cancelled = false;
+
+    void options.nativeStore.load(options.vaultPath).then((nativeVault) => {
+      if (cancelled || !nativeVault) return;
+      const selectedNativeNoteId = nativeVault.notes.find((note) => note.flow?.pinned)?.id ?? null;
+      setVault(nativeVault);
+      setSearchQuery('');
+      replaceNavigation({ view: 'flow', selectedNoteId: selectedNativeNoteId });
+      setLastSavedAt(new Date());
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [options.nativeStore, options.vaultPath, replaceNavigation]);
 
   const createNote = useCallback((input: CreateNoteInput): string => {
     const id = noteId();
@@ -96,21 +133,33 @@ export function useVault() {
   }, [commit]);
 
   const resetVault = useCallback(() => {
-    const reset = store.reset();
+    const reset = createSampleVault();
+    saveSnapshot(reset);
     const selectedResetNoteId = reset.notes.find((note) => note.flow?.pinned)?.id ?? null;
     setVault(reset);
     setSearchQuery('');
     replaceNavigation({ view: 'flow', selectedNoteId: selectedResetNoteId });
     setLastSavedAt(new Date());
-  }, [replaceNavigation, store]);
+  }, [replaceNavigation, saveSnapshot]);
 
   const createEmptyNotes = useCallback((name?: string) => {
-    const emptyNotes = store.createEmptyNotes(name);
+    const now = new Date().toISOString();
+    const notebookName = name?.trim() || 'Untitled notes';
+    const base = createSampleVault();
+    const emptyNotes = {
+      ...base,
+      id: `notes-${Date.now().toString(36)}`,
+      name: notebookName,
+      notes: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    saveSnapshot(emptyNotes);
     setVault(emptyNotes);
     setSearchQuery('');
     replaceNavigation({ view: 'flow', selectedNoteId: null });
     setLastSavedAt(new Date());
-  }, [replaceNavigation, store]);
+  }, [replaceNavigation, saveSnapshot]);
 
   const openNote = useCallback((id: string, targetView: AppView = 'notes') => {
     navigateTo({ view: targetView, selectedNoteId: id });

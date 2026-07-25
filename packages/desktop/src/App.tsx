@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AppRail } from './components/AppRail.js';
 import { Inspector } from './components/Inspector.js';
 import { NewNoteDialog } from './components/NewNoteDialog.js';
@@ -7,6 +7,8 @@ import { TopBar } from './components/TopBar.js';
 import { useVault } from './hooks/useVault.js';
 import { useSettings } from './hooks/useSettings.js';
 import { resolveTheme } from './data/browserSettings.js';
+import { NativeVaultStore } from './data/nativeVault.js';
+import { getTauriInvoke } from './data/tauriInvoke.js';
 import { FlowView } from './views/FlowView.js';
 import { NotesView } from './views/NotesView.js';
 import { SearchView } from './views/SearchView.js';
@@ -14,8 +16,12 @@ import { SettingsView } from './views/SettingsView.js';
 import { TodayView } from './views/TodayView.js';
 
 export function App() {
-  const app = useVault();
   const settings = useSettings();
+  const nativeVaultStore = useMemo(() => {
+    const invoke = getTauriInvoke();
+    return invoke ? new NativeVaultStore(invoke) : undefined;
+  }, []);
+  const app = useVault({ vaultPath: settings.preferences.vaultPath, nativeStore: nativeVaultStore });
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [startupOpen, setStartupOpen] = useState(() => window.sessionStorage.getItem('noteflow:startup-opened') !== 'true');
 
