@@ -25,6 +25,27 @@
   --shadow-dialog: 0 24px 70px rgba(42, 37, 30, 0.16), 0 2px 8px rgba(42, 37, 30, 0.08);
 }
 
+:root[data-theme="dark"] {
+  color: #f0efec;
+  background: #1b1b1e;
+  --canvas: #1b1b1e;
+  --surface: #242427;
+  --panel: #2d2d31;
+  --panel-strong: #37373c;
+  --text: #f0efec;
+  --text-secondary: #c4c1bb;
+  --text-muted: #98948d;
+  --border: #3b3a3d;
+  --border-strong: #4a484d;
+  --accent: #9697ff;
+  --accent-hover: #adadff;
+  --accent-soft: #30304e;
+  --danger: #f08080;
+  --danger-soft: #49292d;
+  --success: #89c69e;
+  --warning: #efbe72;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -1710,6 +1731,7 @@ button.focus-band:hover {
 }
 
 .settings-nav button {
+  min-height: 40px;
   min-height: 38px;
   padding: 0 10px;
   border: 0;
@@ -1718,6 +1740,11 @@ button.focus-band:hover {
   background: transparent;
   text-align: left;
   font-size: 12.5px;
+}
+
+.settings-nav button:hover {
+  color: var(--text);
+  background: var(--panel);
 }
 
 .settings-nav button[data-active="true"] {
@@ -1803,6 +1830,16 @@ button.focus-band:hover {
 .status-label--muted {
   color: var(--text-muted);
   background: var(--panel);
+}
+
+.settings-notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--text-secondary);
+  background: var(--panel);
+  font-size: 12px;
 }
 
 .settings-group--danger {

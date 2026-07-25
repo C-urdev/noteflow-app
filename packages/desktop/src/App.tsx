@@ -5,6 +5,8 @@ import { NewNoteDialog } from './components/NewNoteDialog.js';
 import { StartupLauncher } from './components/StartupLauncher.js';
 import { TopBar } from './components/TopBar.js';
 import { useVault } from './hooks/useVault.js';
+import { useSettings } from './hooks/useSettings.js';
+import { resolveTheme } from './data/browserSettings.js';
 import { FlowView } from './views/FlowView.js';
 import { NotesView } from './views/NotesView.js';
 import { SearchView } from './views/SearchView.js';
@@ -13,6 +15,7 @@ import { TodayView } from './views/TodayView.js';
 
 export function App() {
   const app = useVault();
+  const settings = useSettings();
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [startupOpen, setStartupOpen] = useState(() => window.sessionStorage.getItem('noteflow:startup-opened') !== 'true');
 
@@ -38,6 +41,11 @@ export function App() {
     window.addEventListener('keydown', keydown);
     return () => window.removeEventListener('keydown', keydown);
   }, [app]);
+
+  useEffect(() => {
+    const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = resolveTheme(settings.preferences.theme, systemDark);
+  }, [settings.preferences.theme]);
 
   useEffect(() => {
     const mouseNavigate = (event: MouseEvent) => {
@@ -138,7 +146,17 @@ export function App() {
           {app.view === 'search' && (
             <SearchView vault={app.vault} query={app.searchQuery} onQueryChange={app.setSearchQuery} onOpenNote={(id) => app.openNote(id)} />
           )}
-          {app.view === 'settings' && <SettingsView vault={app.vault} onReset={app.resetVault} />}
+          {app.view === 'settings' && (
+            <SettingsView
+              vault={app.vault}
+              onReset={app.resetVault}
+              preferences={settings.preferences}
+              onSavePreferences={settings.savePreferences}
+              onChooseVaultFolder={settings.chooseVaultFolder}
+              operationMessage={settings.operationMessage}
+              native={settings.native}
+            />
+          )}
         </main>
       </div>
 
