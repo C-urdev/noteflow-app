@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createSampleVault,
   createNote as createVaultNote,
@@ -24,6 +24,7 @@ export type AppView = 'flow' | 'notes' | 'today' | 'search' | 'settings';
 export interface VaultPersistence {
   load(folderPath: string): Promise<VaultSnapshot | null>;
   save(folderPath: string, snapshot: VaultSnapshot): Promise<void>;
+  subscribe?(folderPath: string, onChange: () => void): () => void;
 }
 
 export interface UseVaultOptions {
@@ -35,6 +36,19 @@ function noteId(): string {
   return `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function versionValue(value: string): number {
+  if (/^\d+$/.test(value)) return Number(value);
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function shouldAdoptExternalSnapshot(current: VaultSnapshot, external: VaultSnapshot): boolean {
+  const currentVersion = versionValue(current.updatedAt);
+  const externalVersion = versionValue(external.updatedAt);
+  if (externalVersion !== currentVersion) return externalVersion > currentVersion;
+  return JSON.stringify(current) !== JSON.stringify(external);
+}
+
 export function useVault(options: UseVaultOptions = {}) {
   const store = useMemo(() => new BrowserVaultStore(window.localStorage), []);
   const initialVault = useMemo(() => store.load(), [store]);
@@ -42,6 +56,8 @@ export function useVault(options: UseVaultOptions = {}) {
     initialVault.notes.find((note) => note.flow?.pinned)?.id ?? null
   ), [initialVault.notes]);
   const [vault, setVault] = useState<VaultSnapshot>(() => initialVault);
+  const latestVaultRef = useRef(vault);
+  latestVaultRef.current = vault;
   const [view, setView] = useState<AppView>('flow');
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(() => initialSelectedNoteId);
   const [navigationHistory, setNavigationHistory] = useState(() => (
@@ -87,17 +103,30 @@ export function useVault(options: UseVaultOptions = {}) {
     if (!options.nativeStore || !options.vaultPath) return undefined;
     let cancelled = false;
 
-    void options.nativeStore.load(options.vaultPath).then((nativeVault) => {
-      if (cancelled || !nativeVault) return;
-      const selectedNativeNoteId = nativeVault.notes.find((note) => note.flow?.pinned)?.id ?? null;
-      setVault(nativeVault);
-      setSearchQuery('');
-      replaceNavigation({ view: 'flow', selectedNoteId: selectedNativeNoteId });
-      setLastSavedAt(new Date());
+    void options.nativeStore.load(options.vaultPath).then(async (nativeVault) => {
+      if (cancelled) return;
+      if (nativeVault) {
+        const selectedNativeNoteId = nativeVault.notes.find((note) => note.flow?.pinned)?.id ?? null;
+        setVault(nativeVault);
+        setSearchQuery('');
+        replaceNavigation({ view: 'flow', selectedNoteId: selectedNativeNoteId });
+        setLastSavedAt(new Date());
+        return;
+      }
+      await options.nativeStore!.save(options.vaultPath!, latestVaultRef.current);
+    });
+
+    const unsubscribe = options.nativeStore.subscribe?.(options.vaultPath, () => {
+      void options.nativeStore!.load(options.vaultPath!).then((externalVault) => {
+        if (!externalVault || cancelled || !shouldAdoptExternalSnapshot(latestVaultRef.current, externalVault)) return;
+        setVault(externalVault);
+        setLastSavedAt(new Date());
+      });
     });
 
     return () => {
       cancelled = true;
+      unsubscribe?.();
     };
   }, [options.nativeStore, options.vaultPath, replaceNavigation]);
 

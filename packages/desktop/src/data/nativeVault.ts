@@ -27,4 +27,33 @@ export class NativeVaultStore {
   async save(folderPath: string, snapshot: VaultSnapshot): Promise<void> {
     await this.invoke('save_vault_snapshot', { folderPath, contents: JSON.stringify(snapshot) });
   }
+
+  subscribe(folderPath: string, onChange: () => void): () => void {
+    let lastUpdatedAt: string | null = null;
+    let active = true;
+    const poll = async () => {
+      const snapshot = await this.load(folderPath);
+      if (!active || !snapshot) return;
+      if (lastUpdatedAt === null) {
+        lastUpdatedAt = snapshot.updatedAt;
+        return;
+      }
+      if (snapshot.updatedAt !== lastUpdatedAt) {
+        lastUpdatedAt = snapshot.updatedAt;
+        onChange();
+      }
+    };
+    const safePoll = () => {
+      void poll().catch(() => {
+        // Atomic replacement can briefly expose a missing or partial file.
+        // The next interval retries without disturbing the current UI state.
+      });
+    };
+    safePoll();
+    const timer = window.setInterval(safePoll, 750);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }
 }
