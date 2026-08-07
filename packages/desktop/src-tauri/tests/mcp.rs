@@ -29,3 +29,28 @@ fn initialize_returns_noteflow_server_info() {
     assert_eq!(response["id"], 1);
     assert_eq!(response["result"]["serverInfo"]["name"], "NoteFlow");
 }
+
+#[test]
+fn initialize_echoes_a_supported_client_protocol_version() {
+    let response = handle_json_rpc(&json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": { "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": { "name": "test", "version": "0.0.0" } }
+    }));
+
+    assert_eq!(response["result"]["protocolVersion"], "2025-06-18");
+}
+
+#[test]
+fn ping_returns_an_empty_result() {
+    let response = handle_json_rpc(&json!({
+        "jsonrpc": "2.0",
+        "id": 7,
+        "method": "ping",
+        "params": {}
+    }));
+
+    assert_eq!(response["result"], json!({}));
+    assert_eq!(response["id"], 7);
+}

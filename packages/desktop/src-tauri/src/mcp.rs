@@ -74,6 +74,26 @@ pub fn handle_json_rpc(request: &Value) -> Value {
     handle_json_rpc_with_vault(request, None)
 }
 
+const SUPPORTED_PROTOCOL_VERSIONS: &[&str] = &[
+    "2024-11-05",
+    "2025-03-26",
+    "2025-06-18",
+    "2025-11-25",
+];
+
+fn negotiated_protocol_version(request: &Value) -> &str {
+    let requested = request
+        .get("params")
+        .and_then(|params| params.get("protocolVersion"))
+        .and_then(Value::as_str);
+    if let Some(version) = requested {
+        if SUPPORTED_PROTOCOL_VERSIONS.contains(&version) {
+            return version;
+        }
+    }
+    "2025-11-25"
+}
+
 pub fn handle_json_rpc_with_vault(request: &Value, vault_path: Option<&str>) -> Value {
     let id = request.get("id").cloned().unwrap_or(Value::Null);
     match request.get("method").and_then(Value::as_str) {
@@ -81,7 +101,7 @@ pub fn handle_json_rpc_with_vault(request: &Value, vault_path: Option<&str>) -> 
             "jsonrpc": "2.0",
             "id": id,
             "result": {
-                "protocolVersion": "2025-11-25",
+                "protocolVersion": negotiated_protocol_version(request),
                 "capabilities": {
                     "tools": {}
                 },
@@ -90,6 +110,11 @@ pub fn handle_json_rpc_with_vault(request: &Value, vault_path: Option<&str>) -> 
                     "version": env!("CARGO_PKG_VERSION")
                 }
             }
+        }),
+        Some("ping") => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {}
         }),
         Some("tools/list") => json!({
             "jsonrpc": "2.0",
@@ -164,7 +189,7 @@ fn tool_definitions() -> Vec<Value> {
         }),
         json!({
             "name": "noteflow_update_note",
-            "description": "Update title, body, path, or tags for an active NoteFlow note.",
+            "description": "Update title, body, path, tags, or Flow status. AI work should move the note from inbox to doing when work starts, review while testing, and done when complete.",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -172,6 +197,10 @@ fn tool_definitions() -> Vec<Value> {
                     "title": { "type": "string" },
                     "body": { "type": "string" },
                     "path": { "type": "string" },
+                    "status": {
+                        "type": "string",
+                        "description": "Flow column status: 'inbox', 'doing', 'review', or 'done'."
+                    },
                     "tags": {
                         "type": "array",
                         "items": { "type": "string" }
@@ -266,6 +295,7 @@ fn create_note(vault_path: &str, arguments: &Value) -> Result<Value, String> {
     let path = optional_string(arguments, "path")
         .map(str::to_string)
         .unwrap_or_else(|| format!("Notes/{}.md", safe_note_file_name(&title)));
+    let flow = default_inbox_flow(&vault);
     let note = json!({
         "id": format!("note-{}", current_millis()),
         "title": title,
@@ -274,7 +304,7 @@ fn create_note(vault_path: &str, arguments: &Value) -> Result<Value, String> {
         "tags": optional_string_array(arguments, "tags")?,
         "attachments": [],
         "checklist": [],
-        "flow": null,
+        "flow": flow,
         "createdAt": now,
         "updatedAt": now,
         "archivedAt": null
@@ -290,6 +320,11 @@ fn update_note(vault_path: &str, arguments: &Value) -> Result<Value, String> {
     let note_id = required_string(arguments, "noteId")?.to_string();
     let mut vault = load_vault(vault_path)?;
     let now = current_timestamp();
+    if let Some(status) = optional_string(arguments, "status") {
+        if !["inbox", "doing", "review", "done"].contains(&status) {
+            return Err(format!("Unknown Flow status: {status}. Use inbox, doing, review, or done."));
+        }
+    }
     let updated_note = {
         let note = notes_array_mut(&mut vault)?
             .iter_mut()
@@ -308,6 +343,41 @@ fn update_note(vault_path: &str, arguments: &Value) -> Result<Value, String> {
         if let Some(path) = optional_string(arguments, "path") {
             note["path"] = Value::String(path.to_string());
         }
+        if let Some(status) = optional_string(arguments, "status") {
+            let board_id = note
+                .get("flow")
+                .and_then(|f| f.get("boardId"))
+                .and_then(Value::as_str)
+                .unwrap_or("default");
+            let pinned = note
+                .get("flow")
+                .and_then(|f| f.get("pinned"))
+                .and_then(Value::as_bool)
+                .unwrap_or(false);
+            let priority = note
+                .get("flow")
+                .and_then(|f| f.get("priority"))
+                .and_then(Value::as_str)
+                .unwrap_or("medium");
+            let sort_order = note
+                .get("flow")
+                .and_then(|f| f.get("sortOrder"))
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let due_date = note
+                .get("flow")
+                .and_then(|f| f.get("dueDate"))
+                .cloned()
+                .unwrap_or(Value::Null);
+            note["flow"] = json!({
+                "boardId": board_id,
+                "columnId": status,
+                "dueDate": due_date,
+                "pinned": pinned,
+                "priority": priority,
+                "sortOrder": sort_order
+            });
+        }
         if arguments.get("tags").is_some() {
             note["tags"] = Value::Array(
                 optional_string_array(arguments, "tags")?
@@ -323,6 +393,42 @@ fn update_note(vault_path: &str, arguments: &Value) -> Result<Value, String> {
     mark_vault_updated(&mut vault);
     save_vault(vault_path, &vault)?;
     Ok(updated_note)
+}
+
+fn default_inbox_flow(vault: &Value) -> Value {
+    let active_board_id = vault
+        .get("activeBoardId")
+        .and_then(Value::as_str)
+        .unwrap_or("default");
+    let Some(board) = vault
+        .get("boards")
+        .and_then(Value::as_array)
+        .and_then(|boards| boards.iter().find(|board| {
+            board.get("id").and_then(Value::as_str) == Some(active_board_id)
+        }))
+    else {
+        return Value::Null;
+    };
+    let Some(inbox) = board
+        .get("columns")
+        .and_then(Value::as_array)
+        .and_then(|columns| columns.iter().find(|column| {
+            column.get("id").and_then(Value::as_str) == Some("inbox")
+                && !column.get("archived").and_then(Value::as_bool).unwrap_or(false)
+        }))
+    else {
+        return Value::Null;
+    };
+    let board_id = board.get("id").cloned().unwrap_or_else(|| json!(active_board_id));
+    let column_id = inbox.get("id").cloned().unwrap_or_else(|| json!("inbox"));
+    json!({
+        "boardId": board_id,
+        "columnId": column_id,
+        "priority": "medium",
+        "dueDate": null,
+        "pinned": false,
+        "sortOrder": 0
+    })
 }
 
 fn load_vault(vault_path: &str) -> Result<Value, String> {
@@ -440,7 +546,6 @@ fn current_timestamp() -> String {
 }
 
 fn text_result(id: Value, value: Value) -> Value {
-    let text = serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string());
     json!({
         "jsonrpc": "2.0",
         "id": id,
@@ -448,7 +553,7 @@ fn text_result(id: Value, value: Value) -> Value {
             "content": [
                 {
                     "type": "text",
-                    "text": text
+                    "text": serde_json::to_string_pretty(&value).unwrap_or_else(|_| value.to_string())
                 }
             ]
         }
@@ -618,6 +723,14 @@ fn read_http_request(stream: &TcpStream) -> Result<HttpRequest, String> {
 
 fn route_http_request(request: HttpRequest, token: &str, vault_path: Option<&str>) -> String {
     if !request.request_line.starts_with("POST /mcp ") {
+        let method = request
+            .request_line
+            .split_whitespace()
+            .next()
+            .unwrap_or("GET");
+        if method == "GET" || method == "DELETE" {
+            return http_response(405, "application/json", r#"{"error":"Method not allowed"}"#);
+        }
         return http_response(404, "application/json", r#"{"error":"Not found"}"#);
     }
     let expected_authorization = format!("Bearer {token}");
@@ -628,6 +741,14 @@ fn route_http_request(request: HttpRequest, token: &str, vault_path: Option<&str
     let Ok(value) = serde_json::from_str::<Value>(&request.body) else {
         return http_response(400, "application/json", r#"{"error":"Invalid JSON"}"#);
     };
+    let is_notification = match value.get("id") {
+        None => true,
+        Some(Value::Null) => true,
+        Some(_) => false,
+    };
+    if is_notification {
+        return http_response(202, "application/json", "");
+    }
     http_response(
         200,
         "application/json",
@@ -638,9 +759,11 @@ fn route_http_request(request: HttpRequest, token: &str, vault_path: Option<&str
 fn http_response(status: u16, content_type: &str, body: &str) -> String {
     let reason = match status {
         200 => "OK",
+        202 => "Accepted",
         400 => "Bad Request",
         401 => "Unauthorized",
         404 => "Not Found",
+        405 => "Method Not Allowed",
         _ => "Internal Server Error",
     };
     format!(
