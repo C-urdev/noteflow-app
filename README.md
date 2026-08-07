@@ -21,6 +21,7 @@ corepack pnpm start
 - Markdown-focused note editor and properties inspector
 - Today dashboard for the active task, overdue work, and recent notes
 - Full-vault search across titles, bodies, tags, and attachment names
+- Live AI task Flow updates through the local MCP bridge (Inbox -> Doing -> Review -> Done)
 - Responsive desktop and phone layouts
 - Local settings and sample-vault reset
 
